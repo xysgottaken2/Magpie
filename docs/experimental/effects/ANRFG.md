@@ -1,19 +1,20 @@
 # Experimental ANR FG direct-provider prototype
 
-This draft adds an opt-in Apex Neural Rendering provider to the existing DLSS FG effect. It is **not validated on a Windows GPU**. NVIDIA DLSS remains the default; XeSS and FSR are unchanged. ANR uses its documented provider DLL exports without calling NVIDIA NGX initialization. The build still needs the existing DLSS FG SDK headers and build option; no NVIDIA driver is intentionally needed for the ANR branch.
+ANR beta FG-V.B20 is pinned to the official addon release by size and SHA-256. ANR's own implementation is a precompiled provider DLL. The Magpie adapter compiles with the existing x64 DLSS FG SDK and native build option. NVIDIA DLSS remains the default; XeSS and FSR are unchanged. This prototype is not yet validated on a Windows GPU.
 
-## Setup for developer testing
+## CI and installation
 
-1. Build the fork with its existing EnableDLSSFrameGeneration configuration.
-2. Obtain the official ANR FG package from https://github.com/apex-compute/ANR/releases (targeted beta FG-V.B20). Find the provider nvngx_dlssg.dll and keep its accompanying files beside it under ANR/ next to Magpie.exe. Do not run the game injection installer on Magpie and do not replace the bundled NVIDIA DLL. Restart after changing the provider files. No binaries are redistributed here.
-3. Add the DLSS / ANR FG effect and select Apex Neural Rendering (ANR beta). This initial prototype only requests x2. Use SDR, AMDOF where supported or None for the initial smoke test. NVIDIA render presets do not apply to ANR.
-4. Check logs for ANR FG direct provider created; check generated frame count, visual output and GPU errors. The captured frame contains UI and Magpie supplies estimated motion and synthetic zero depth, not real game geometry. Quality is unknown.
+- The normal CI matrix is unchanged. The additional build-anr-x64 job fetches the pinned official NVIDIA SDK, restores the existing DLSS FG dependencies, downloads and verifies ANR B20 in a temporary folder, and compiles with EnableDLSSFrameGeneration=true.
+- The artifact Magpie-ANR-x64-MSVC includes Install-ANR.ps1 and this document. The ANR beta binary is not rehosted or included because its redistribution permission has not been established.
+- Extract the artifact, close Magpie, and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-ANR.ps1` from the extracted directory. It downloads directly from Apex Compute, verifies archive identity, and installs the provider and its accompanying files in ANR/dlssg beside Magpie.exe. It does not run the upstream game injector or replace NVIDIA DLLs. Restart Magpie after installation.
+- Add the existing DLSS FrameGeneration effect, select Apex Neural Rendering (ANR beta) in Frame Generation Provider, and start at x2. Use SDR, AMDOF if available or None for the initial smoke test. NVIDIA render presets do not apply to ANR.
+- Local native build: prepare the existing DLSS FG runtime and NVAPI headers with Fetch-DlssgSm86.ps1 and Fetch-NvapiHeaders.ps1, then run scripts/publish.py --platform=x64 --enable-anr --dlss-sdk-dir PATH_TO_DLSS_SDK. For local installation use scripts/Fetch-Anr.ps1 -OutputDirectory PATH_TO_MAGPIE/ANR.
 
 ## Required before merge
 
-- Build with the supported Windows toolchain, verify the SDK header ABI and runtime layout; check effect selection and any application-level hardware filters on AMD/Intel.
-- Verify actual DLL resolution, exports and dependencies, lifecycle across repeated start/stop, resize, failure and provider switches. The provider remains mapped until process exit; avoid mixing providers in a single process during testing.
-- Run D3D12 debug layer and check provider resource states, actual output and reset behavior. Verify that the provider handles missing HUD-less/UI resources and synthetic depth/motion. The ANR branch uses a separate real-output UAV and does not read NVIDIA's interpolation-disable flag.
-- Benchmark real capture FPS, presented FPS, latency, artifacts, and GPU time against XeSS on RTX 2060 and at least one AMD and Intel adapter. Do not claim cross-vendor compatibility until tested.
+- Verify Windows compilation and effect catalog checks, SDK ABI, provider archive layout, DLL resolution, lifecycle across start/stop, resize, failures and switches. Avoid mixing providers in one process during initial tests.
+- Check app-level hardware filters on AMD/Intel. Use the D3D12 debug layer to verify resource states, outputs, reset behavior, and missing HUD-less/UI resources. Captured frames contain UI and synthetic zero depth, not game geometry.
+- Benchmark real capture FPS, presented FPS, latency, artifacts and GPU time against XeSS on RTX 2060 and AMD/Intel GPUs. No cross-vendor runtime claim until tested.
 
-API reference: https://github.com/apex-compute/ANR/blob/main/record/replay/README.md and https://github.com/apex-compute/ANR/blob/main/record/replay/ngx_generator.cpp . The adapter is written for this fork; no upstream provider binary or source is bundled.
+API: https://github.com/apex-compute/ANR/blob/main/record/replay/README.md
+Official release: https://github.com/apex-compute/ANR/releases/tag/FG-V.B20

@@ -422,7 +422,7 @@ bool DLSSFrameGenerator::Initialize(
 	if (_requestedSettings.useAnr) {
 		impl->anr = std::make_unique<AnrProvider>();
 		if (!impl->anr->Load()) {
-			Logger::Get().Error("ANR FG: install the official provider in ANR/nvngx_dlssg.dll beside Magpie.exe and restart");
+			Logger::Get().Error("ANR FG: install the official provider in ANR/dlssg/nvngx_dlssg.dll beside Magpie.exe and restart");
 			return false;
 		}
 	}

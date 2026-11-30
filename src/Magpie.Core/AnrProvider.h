@@ -11,6 +11,7 @@
 #include <cmath>
 #include <limits>
 #include <utility>
+#include <iterator>
 
 namespace Magpie {
 class AnrParameters final : public NVSDK_NGX_Parameter {
@@ -94,7 +95,7 @@ public:
         wchar_t path[32768]{};
         const DWORD n = GetModuleFileNameW(nullptr, path, static_cast<DWORD>(std::size(path)));
         if (!n || n >= std::size(path)) return false;
-        const auto dll = std::filesystem::path(path).parent_path() / L"ANR" / L"nvngx_dlssg.dll";
+        const auto dll = std::filesystem::path(path).parent_path() / L"ANR" / L"dlssg" / L"nvngx_dlssg.dll";
         static HMODULE module = LoadLibraryExW(dll.c_str(), nullptr,
             LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         _module = module;

@@ -3,7 +3,7 @@
 
 //!MAGPIE EFFECT
 //!VERSION 4
-//!SORT_NAME DLSS / ANR FG_Experimental
+//!SORT_NAME DLSS FG_Experimental
 
 //!PARAMETER
 //!LABEL Frame Generation Provider
