@@ -1,0 +1,156 @@
+{
+  "effects": [
+    {
+      "id": "DLSSFG\\DLSS_FrameGeneration",
+      "category": "frame",
+      "purposes": [
+        "frame"
+      ],
+      "family": null,
+      "subfamily": null,
+      "level": "advanced",
+      "source": {
+        "path": "src/Effects/DLSSFG/DLSS_FrameGeneration.hlsl",
+        "sha256": "8f512c33da7ed63d5c41a1e28fd6ec52d28e4be2be3b5be2157188e4246791bc",
+        "output": {
+          "WIDTH": "INPUT_WIDTH",
+          "HEIGHT": "INPUT_HEIGHT"
+        },
+        "passCount": 1,
+        "parameters": [
+          {
+            "name": "fgProvider",
+            "type": "int",
+            "label": "Frame Generation Provider",
+            "default": "0",
+            "options": [
+              "0 NVIDIA DLSS-G",
+              "1 Apex Neural Rendering (ANR beta)"
+            ]
+          },
+          {
+            "name": "multiplier",
+            "type": "int",
+            "label": "Frame Multiplier",
+            "default": "2",
+            "min": "2",
+            "max": "4",
+            "step": "1",
+            "options": []
+          },
+          {
+            "name": "renderPreset",
+            "type": "int",
+            "label": "Render Preset",
+            "default": "0",
+            "options": [
+              "0 Auto (Default)",
+              "1 A (Standard)",
+              "2 B (UI Recomposition - No Effect)",
+              "3 C (Performance Mode)"
+            ]
+          },
+          {
+            "name": "opticalFlowMethod",
+            "type": "int",
+            "label": "Optical Flow Method",
+            "default": "0",
+            "options": [
+              "0 None",
+              "1 AMDOF",
+              "2 NVOF"
+            ]
+          },
+          {
+            "name": "amdOpticalFlowMode",
+            "type": "int",
+            "label": "OF Quality",
+            "default": "1",
+            "options": [
+              "0 Performance",
+              "1 Quality"
+            ]
+          },
+          {
+            "name": "nvidiaOpticalFlowQuality",
+            "type": "int",
+            "label": "OF Quality",
+            "default": "2",
+            "options": [
+              "1 Performance",
+              "2 Balanced (Recommended)",
+              "3 Quality",
+              "4 High Quality (High Cost)",
+              "5 Highest Quality (Very High Cost)"
+            ]
+          }
+        ],
+        "includes": []
+      },
+      "review": {
+        "status": "source-reviewed",
+        "previousLevel": "advanced",
+        "issuesAddressed": [
+          "long-or-technical-product-copy",
+          "bilingual-terminology-and-scope",
+          "unified-frame-refresh-guidance"
+        ],
+        "recommendationBasis": "complexity-or-experimental-integration",
+        "runtimeEvidence": [
+          "src/Magpie.Core/HdrEffectBoundary.cpp",
+          "src/Magpie.Core/NativeEffectBackendFactory.cpp",
+          "src/Magpie.Core/GroupBHdrRoutes.cpp",
+          "src/Magpie.Core/Renderer.cpp",
+          "src/Magpie.Core/include/FramePacingOptions.h",
+          "src/Magpie.Core/DLSSFrameGenerator.cpp",
+          "src/Magpie.Core/EffectProtocolCatalogC.h",
+          "src/Magpie.Core/AnrProvider.h"
+        ],
+        "externalReferences": [
+          "https://github.com/apex-compute/ANR/blob/main/record/replay/README.md"
+        ],
+        "notVerified": [
+          "target-content-image-quality",
+          "hardware-performance",
+          "native-sdk-runtime",
+          "ANR Windows compilation and runtime",
+          "ANR cross-vendor GPU support"
+        ],
+        "settingsRevision": "2026-10-22 SR K / FG Auto-A-B-C / NR 5-200ms; native acceptance tracked separately",
+        "copyReviewedOn": "2026-10-13",
+        "copyDisposition": "revised",
+        "copyScope": "User-focused bilingual purpose, content and starting steps; shared guidance moved to categories, parameter help and usage docs. Source review only; no build, deployment, UI or GPU acceptance.",
+        "runtimeEvidenceSha256": {
+          "src/Magpie.Core/HdrEffectBoundary.cpp": "75f166cd9c3c9cddf931b499f445f76c353d51000d1df36894f819a01809a8eb",
+          "src/Magpie.Core/NativeEffectBackendFactory.cpp": "e813a160c51fbd731b492a10fcadb2915db40187a0af4c2dd3e869908adca1e7",
+          "src/Magpie.Core/GroupBHdrRoutes.cpp": "970281df968a0f92276e60c09afd76e0171bb87d57db8fe2bdecc58d595656b3",
+          "src/Magpie.Core/Renderer.cpp": "6902e968adb2965fddc4d48f6b2ca5e0fc17f9a4f8a4045c07ea5e29de3147ec",
+          "src/Magpie.Core/include/FramePacingOptions.h": "a2706ceaa17b802bfe5e31f489c8af288b5dd9af5765ec9e5b608e9e01764808",
+          "src/Magpie.Core/DLSSFrameGenerator.cpp": "960d6ae25979fadb55ce8c4fd00975ec25704ed3d248588bb876183d7f3de5bc",
+          "src/Magpie.Core/EffectProtocolCatalogC.h": "a2b63ba974d319fd9212377dd1978d2ca9dc19e1f17f666d457b85fb68de171c",
+          "src/Magpie.Core/AnrProvider.h": "d6c7e0a5009005a66be162182a74e8a7bccfefd3be0a77dda2821cd4af351b05"
+        },
+        "evidenceBaseline": "0.6.13-beta1 source re-review (2026-11-23) of changed native paths against public 0.6.12 (716cc62f)",
+        "oklabIntegrationAudit": "2026-10-28: reviewed new-effect-only routing/editor integration; existing effect behavior and copy retained.",
+        "beta1IntegrationAudit": "2026-10-28: combined DLSSNR and OKLab parameter surfaces, retained both configuration paths and integrated presenter redraw recovery; fixed FXC temporal return-flow compilation. Effect copy retained.",
+        "beta2FollowupSourceAudit": "2026-10-30: reviewed shared Renderer update reasons, capture/quality pacing separation and publication hooks; ordinary effect Draw contracts remain, and default native maintenance hooks do no work. This refresh records source evidence only, not full hardware frame-generation acceptance; existing notVerified items remain.",
+        "captureAheadSourceAudit": "2026-11-01: one staged output is enabled only for DLSSNR with ordinary FrontEdge, deferred presentation and no frame generation. Shared-slot acknowledgement, publication fences and presentation accounting are retained; non-NR and FG paths keep their existing admission policy. Production-branch CPU/WARP ownership and legacy FrontendDrop/FrameSync regressions passed.",
+        "anrSourceAudit": "2026-11-30: opt-in provider selector and direct NGX-compatible API; x2 only. Source metadata updated; no runtime acceptance."
+      },
+      "zh-Hans": {
+        "name": "DLSS FrameGeneration",
+        "subcategory": "补帧",
+        "summary": "在连续画面之间补帧，可选 2×～4× 倍率。",
+        "details": "生成中间帧，让运动更连贯，保持画面尺寸。NVIDIA DLSS-G 支持 2×～4×，取决于显卡和驱动。实验性 ANR 测试版仅支持 2×，需单独安装运行库；跨品牌显卡尚未验证。在“帧率与刷新”中设置基础帧率。切换补帧提供程序后重新启动缩放。NVIDIA 模型预设仅适用于 DLSS-G。",
+        "search": "DLSSFG\\DLSS_FrameGeneration DLSS FrameGeneration Apex Neural Rendering ANR FG 在连续画面之间补帧，可选 2×～4× 倍率。 生成中间帧，让运动更连贯，保持画面尺寸。NVIDIA DLSS-G 支持 2×～4×，取决于显卡和驱动。实验性 ANR 测试版仅支持 2×，需单独安装运行库；跨品牌显卡尚未验证。在“帧率与刷新”中设置基础帧率。切换补帧提供程序后重新启动缩放。NVIDIA 模型预设仅适用于 DLSS-G。"
+      },
+      "en-US": {
+        "name": "DLSS FrameGeneration",
+        "subcategory": "Frame generation",
+        "summary": "Generates intermediate frames at selectable 2x–4x multipliers.",
+        "details": "Adds intermediate frames for smoother motion while keeping image size. NVIDIA DLSS-G supports 2x–4x depending on the GPU and driver. The experimental ANR beta provider is limited to 2x and needs its separately installed runtime; cross-vendor operation is not yet verified. Set the base rate in Frame rate and refresh. Restart scaling after changing the provider. NVIDIA model presets apply only to DLSS-G.",
+        "search": "DLSSFG\\DLSS_FrameGeneration DLSS FrameGeneration Apex Neural Rendering ANR FG Generates intermediate frames at selectable 2x–4x multipliers. Adds intermediate frames for smoother motion while keeping image size. NVIDIA DLSS-G supports 2x–4x depending on the GPU and driver. The experimental ANR beta provider is limited to 2x and needs its separately installed runtime; cross-vendor operation is not yet verified. Set the base rate in Frame rate and refresh. Restart scaling after changing the provider. NVIDIA model presets apply only to DLSS-G."
+      }
+    }
+  ]
+}

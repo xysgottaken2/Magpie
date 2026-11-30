@@ -1610,10 +1610,10 @@
         "frame"
       ],
       "summary": "在连续画面之间补帧，可选 2×～4× 倍率。",
-      "details": "生成中间帧，让游戏与视频的运动呈现更连贯，保持画面尺寸。先选 2×，并在“帧率与刷新”中设置基础帧率。需要支持相应倍率的 NVIDIA 渲染 GPU、驱动与随附兼容运行库；切换渲染显卡后需重启喜鹊。 模型预设可选自动、A、B、C，默认自动；修改后重新启动缩放。",
+      "details": "生成中间帧，让运动更连贯，保持画面尺寸。NVIDIA DLSS-G 支持 2×～4×，取决于显卡和驱动。实验性 ANR 测试版仅支持 2×，需单独安装运行库；跨品牌显卡尚未验证。在“帧率与刷新”中设置基础帧率。切换补帧提供程序后重新启动缩放。NVIDIA 模型预设仅适用于 DLSS-G。",
       "level": "advanced",
       "recommendation": "进阶／实验",
-      "search": "DLSSFG\\DLSS_FrameGeneration DLSS FrameGeneration 在连续画面之间补帧，可选 2×～4× 倍率。 生成中间帧，让游戏与视频的运动呈现更连贯，保持画面尺寸。先选 2×，并在“帧率与刷新”中设置基础帧率。需要支持相应倍率的 NVIDIA 渲染 GPU、驱动与随附兼容运行库；切换渲染显卡后需重启喜鹊。 模型预设可选自动、A、B、C，默认自动；修改后重新启动缩放。",
+      "search": "DLSSFG\\DLSS_FrameGeneration DLSS FrameGeneration Apex Neural Rendering ANR FG 在连续画面之间补帧，可选 2×～4× 倍率。 生成中间帧，让运动更连贯，保持画面尺寸。NVIDIA DLSS-G 支持 2×～4×，取决于显卡和驱动。实验性 ANR 测试版仅支持 2×，需单独安装运行库；跨品牌显卡尚未验证。在“帧率与刷新”中设置基础帧率。切换补帧提供程序后重新启动缩放。NVIDIA 模型预设仅适用于 DLSS-G。",
       "family": null,
       "subfamily": null
     },
