@@ -13,6 +13,7 @@ struct DLSSFrameGenerationSettings {
 	uint32_t multiplier = 2;
 	DLSSFGRenderPreset renderPreset = DLSSFGRenderPreset::Auto;
 	MotionVectorRequest motionRequest{};
+	bool useAnr = false;
 };
 
 // Experimental DLSS Frame Generation adapter. It consumes final effect-chain

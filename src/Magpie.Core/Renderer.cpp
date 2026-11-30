@@ -2451,7 +2451,8 @@ ID3D11Texture2D* Renderer::_BuildEffects() noexcept {
 					(uint32_t)std::lround(getParameter("multiplier", 2.0f)),
 					2u, 4u),
 				.renderPreset = ParseDLSSFGRenderPreset(getParameter("renderPreset", 0.0f)),
-				.motionRequest = ParseDlssOpticalFlowRequest(effects[i])
+				.motionRequest = ParseDlssOpticalFlowRequest(effects[i]),
+				.useAnr = getParameter("fgProvider", 0.0f) == 1.0f
 			};
 		}
 

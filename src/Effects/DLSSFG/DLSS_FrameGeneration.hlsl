@@ -3,7 +3,14 @@
 
 //!MAGPIE EFFECT
 //!VERSION 4
-//!SORT_NAME DLSS FG_Experimental
+//!SORT_NAME DLSS / ANR FG_Experimental
+
+//!PARAMETER
+//!LABEL Frame Generation Provider
+//!DEFAULT 0
+//!OPTION 0 NVIDIA DLSS-G
+//!OPTION 1 Apex Neural Rendering (ANR beta)
+int fgProvider;
 
 //!PARAMETER
 //!LABEL Frame Multiplier
