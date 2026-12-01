@@ -6,6 +6,13 @@
 //!SORT_NAME DLSS FG_Experimental
 
 //!PARAMETER
+//!LABEL Frame Generation Provider
+//!DEFAULT 0
+//!OPTION 0 NVIDIA DLSS-G
+//!OPTION 1 Apex Neural Rendering (ANR beta)
+int fgProvider;
+
+//!PARAMETER
 //!LABEL Frame Multiplier
 //!DEFAULT 2
 //!MIN 2

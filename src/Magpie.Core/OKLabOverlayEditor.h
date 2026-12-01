@@ -26,10 +26,13 @@ inline bool DrawOKLabWheel(float& hue,float& chroma,bool& activated) {
     static const auto vertices=[](){
         std::vector<Vertex> result;
         auto vertex=[](int ring,int sector){float angle=sector*6.283185307f/96,r=ring/12.f;float x=r*std::cos(angle),y=r*std::sin(angle);auto c=OKLab::PreviewColor(.1f*x,.1f*y);return Vertex{{x,-y},ImGui::ColorConvertFloat4ToU32({c[0],c[1],c[2],1})};};
-        for(int r=0;r<12;++r)for(int s=0;s<96;++s){
-            auto a=vertex(r,s),b=vertex(r+1,s),c=vertex(r+1,s+1),d=vertex(r,s+1);
-            result.insert(result.end(),{a,b,c,a,c,d});
-        }return result;
+        for(int r=0;r<12;++r) {
+            for(int s=0;s<96;++s) {
+                auto a=vertex(r,s),b=vertex(r+1,s),c=vertex(r+1,s+1),d=vertex(r,s+1);
+                result.insert(result.end(),{a,b,c,a,c,d});
+            }
+        }
+        return result;
     }();
     const auto uv=ImGui::GetFontTexUvWhitePixel();
     draw->PrimReserve(int(vertices.size()),int(vertices.size()));

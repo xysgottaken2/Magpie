@@ -121,6 +121,11 @@ void LogProfileFailure(const char* operation, const std::wstring& error, const R
 
 }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+// The atomic shared_ptr can require extra alignment on ARM64. Preserve its layout.
+#pragma warning(push)
+#pragma warning(disable: 4324)
+#endif
 struct RtssService::Session {
 	uint64_t generation = 0;
 	RtssSettings settings;
@@ -136,6 +141,9 @@ struct RtssService::Session {
 	bool modified = false, created = false, suspended = false, finished = false;
 	bool prepared = false, reloadPending = false, selfReloadPending = false;
 };
+#if defined(_MSC_VER) && !defined(__clang__)
+#pragma warning(pop)
+#endif
 
 RtssService& RtssService::Get() {
 	// Process lifetime: a stalled third-party DLL must not force UI shutdown to

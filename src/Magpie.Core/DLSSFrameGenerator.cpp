@@ -16,6 +16,7 @@
 #include <d3d12.h>
 #include <nvsdk_ngx.h>
 #include <nvsdk_ngx_helpers_dlssg.h>
+#include "AnrProvider.h"
 
 namespace Magpie {
 
@@ -46,6 +47,8 @@ struct DLSSFrameGenerator::Impl {
 	wil::unique_event_nothrow fenceEvent;
 	NVSDK_NGX_Handle* feature = nullptr;
 	NVSDK_NGX_Parameter* parameters = nullptr;
+	std::unique_ptr<AnrProvider> anr;
+	winrt::com_ptr<ID3D12Resource> anrReal12;
 	uint64_t fenceValue = 0;
 	uint32_t width = 0;
 	uint32_t height = 0;
@@ -202,7 +205,9 @@ DLSSFrameGenerator::Impl::~Impl() {
 	}
 	if (feature) {
 		DWORD sehCode = 0;
-		const NVSDK_NGX_Result result = ReleaseFeatureSafely(feature, &sehCode);
+		const NVSDK_NGX_Result result = anr ? NgxRuntimeGuard::Invoke([&]() {
+			return anr->release(feature);
+		}, NVSDK_NGX_Result_FAIL_PlatformError, &sehCode) : ReleaseFeatureSafely(feature, &sehCode);
 		if (sehCode) {
 			Logger::Get().Warn(fmt::format(
 				"DLSSFG ReleaseFeature raised SEH {:#x}", sehCode));
@@ -213,7 +218,7 @@ DLSSFrameGenerator::Impl::~Impl() {
 		}
 		feature = nullptr;
 	}
-	if (parameters) {
+	if (parameters && !anr) {
 		if (!coreOwner || !coreOwner->DestroyParameters(parameters, "DLSSFG")) {
 			Logger::Get().Warn("DLSSFG shared Core parameter destruction failed");
 		}
@@ -310,7 +315,7 @@ static bool CreateZeroTexture(
 		resource.get(),
 		D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,
 		D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-		D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE
+		impl.anr ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE
 	};
 	return true;
 }
@@ -403,6 +408,7 @@ bool DLSSFrameGenerator::Initialize(
 	_requestedSettings = settings;
 	_requestedSettings.multiplier = std::clamp(settings.multiplier, 2u, 4u);
 	_impl.reset();
+	if (!_requestedSettings.useAnr) {
 	if (!DlssgSm86Runtime::Prepare(resources.GetGraphicsAdapter())) {
 		Logger::Get().Error("DLSSFG community runtime unavailable; see package/adapter diagnostics and restart Magpie if required");
 		return false;
@@ -411,7 +417,15 @@ bool DLSSFrameGenerator::Initialize(
 		Logger::Get().Error("DLSSFG stage=BundleValidation failed before NGX initialization");
 		return false;
 	}
+	}
 	auto impl = std::make_unique<Impl>();
+	if (_requestedSettings.useAnr) {
+		impl->anr = std::make_unique<AnrProvider>();
+		if (!impl->anr->Load()) {
+			Logger::Get().Error("ANR FG: install the official provider in ANR/dlssg/nvngx_dlssg.dll beside Magpie.exe and restart");
+			return false;
+		}
+	}
 	impl->device11 = resources.GetD3DDevice();
 	impl->context11 = resources.GetD3DDC();
 	impl->coreOwner = &ngxCore;
@@ -443,12 +457,28 @@ bool DLSSFrameGenerator::Initialize(
 			impl->width, impl->height));
 	}
 
+	if (impl->anr) {
+		if (FAILED(D3D12CreateDevice(resources.GetGraphicsAdapter(), D3D_FEATURE_LEVEL_11_0,
+			IID_PPV_ARGS(impl->device12.put())))) return false;
+		wchar_t temp[MAX_PATH]{};
+		const DWORD n = GetTempPathW(MAX_PATH, temp);
+		if (!n || n >= MAX_PATH) return false;
+		DWORD seh = 0;
+		const auto status = NgxRuntimeGuard::Invoke([&]() {
+			return impl->anr->init(1, temp, impl->device12.get(), NVSDK_NGX_Version_API, nullptr);
+		}, NVSDK_NGX_Result_FAIL_PlatformError, &seh);
+		if (!NGXSucceeded(status)) {
+			Logger::Get().Error(fmt::format("ANR FG Init failed ({:#x}, seh={:#x})", (uint32_t)status, seh));
+			return false;
+		}
+	} else {
 	if (!ngxCore.Acquire(resources, "DLSSFG")) {
 		Logger::Get().Error("DLSSFG stage=NgxDiscoveryOrInit failed; inspect the preceding NGX search paths and Init result");
 		return false;
 	}
 	impl->coreRegistered = true;
 	impl->device12.copy_from(ngxCore.Device());
+	}
 	HRESULT hr = S_OK;
 
 	D3D12_COMMAND_QUEUE_DESC queueDesc{};
@@ -506,6 +536,41 @@ bool DLSSFrameGenerator::Initialize(
 	impl->commandList12->ResourceBarrier(2, auxBarriers);
 
 	NVSDK_NGX_Result result = NVSDK_NGX_Result_Success;
+	DWORD sehCode = 0;
+	if (impl->anr) {
+		// First milestone: x2 only. The ANR replay contract uses a real-output
+		// UAV in addition to the interpolated output; Magpie presents capture.
+		impl->maxSupportedMultiplier = impl->multiplier = 2;
+		D3D12_RESOURCE_DESC desc = impl->sharedGenerated12->GetDesc();
+		desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+		D3D12_HEAP_PROPERTIES heap{};
+		heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+		if (FAILED(impl->device12->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE,
+			&desc, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr,
+			IID_PPV_ARGS(impl->anrReal12.put())))) return false;
+		auto& p = impl->anr->params;
+		result = NgxRuntimeGuard::Invoke([&]() {
+			if (impl->anr->populate) impl->anr->populate(&p);
+			p.Set(NVSDK_NGX_Parameter_CreationNodeMask, 1u);
+			p.Set(NVSDK_NGX_Parameter_VisibilityNodeMask, 1u);
+			p.Set(NVSDK_NGX_Parameter_Width, impl->width);
+			p.Set(NVSDK_NGX_Parameter_Height, impl->height);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_Width, impl->width);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_Height, impl->height);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_BackbufferFormat, (unsigned)inputDesc.Format);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_InternalWidth, impl->renderWidth);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_InternalHeight, impl->renderHeight);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_DynamicResolution, 0u);
+			return impl->anr->create(impl->commandList12.get(), NVSDK_NGX_Feature_FrameGeneration,
+				&p, &impl->feature);
+		}, NVSDK_NGX_Result_FAIL_PlatformError, &sehCode);
+		if (!NGXSucceeded(result) || !impl->feature) {
+			Logger::Get().Error(fmt::format("ANR FG Create failed ({:#x}, seh={:#x})", (uint32_t)result, sehCode));
+			return false;
+		}
+		impl->parameters = &p;
+		Logger::Get().Info("ANR FG direct provider created (experimental x2; GPU execution pending)");
+	} else {
 	if (!ngxCore.GetCapabilityParameters(&impl->parameters, "DLSSFG")) {
 		Logger::Get().Error("DLSSFG stage=CapabilityParameters failed");
 		return false;
@@ -517,7 +582,6 @@ bool DLSSFrameGenerator::Initialize(
 	}
 
 	int available = 0;
-	DWORD sehCode = 0;
 	result = GetParameterISafely(
 		impl->parameters, NVSDK_NGX_Parameter_FrameGeneration_Available,
 		&available, &sehCode);
@@ -628,6 +692,7 @@ bool DLSSFrameGenerator::Initialize(
 	Logger::Get().Info(fmt::format("DLSSFG stage=FeatureCreated result={:#x} seh={:#x}; GPU execution pending",
 		(uint32_t)result, sehCode));
 
+	}
 	hr = impl->commandList12->Close();
 	if (FAILED(hr)) {
 		return false;
@@ -766,7 +831,7 @@ bool DLSSFrameGenerator::Draw(
 	const bool resetThisFrame = impl.resetHistory || guidanceReset;
 	const uint32_t generatedFrameCount = resetThisFrame ? 1 : impl.multiplier - 1;
 	DWORD frameIdSehCode = 0;
-	if (!SetParameterULLSafely(
+	if (!impl.anr && !SetParameterULLSafely(
 		impl.parameters, NVSDK_NGX_DLSSG_Parameter_BackbufferFrameID,
 		frameId, &frameIdSehCode)) {
 		Logger::Get().Error(fmt::format(
@@ -799,7 +864,7 @@ bool DLSSFrameGenerator::Draw(
 		if (sharedGuidanceBound) {
 			impl.guidanceInterop->Transition(
 				impl.commandList12.get(), D3D12_RESOURCE_STATE_COMMON,
-				D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+				impl.anr ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 		}
 
 		NVSDK_NGX_D3D12_DLSSG_Eval_Params evalParams{};
@@ -864,7 +929,37 @@ bool DLSSFrameGenerator::Draw(
 		};
 
 		DWORD sehCode = 0;
-		const NVSDK_NGX_Result result = EvaluateDlssgSafely(
+		const NVSDK_NGX_Result result = impl.anr ? NgxRuntimeGuard::Invoke([&]() {
+			auto& p = impl.anr->params;
+			p.Set(NVSDK_NGX_DLSSG_Parameter_Backbuffer, static_cast<ID3D12Resource*>(evalParams.pBackbuffer));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_HUDLess, static_cast<ID3D12Resource*>(nullptr));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_UI, static_cast<ID3D12Resource*>(nullptr));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_UIAlpha, static_cast<ID3D12Resource*>(nullptr));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_Depth, static_cast<ID3D12Resource*>(evalParams.pDepth));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_MVecs, static_cast<ID3D12Resource*>(evalParams.pMVecs));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_OutputInterpolated, impl.sharedGenerated12.get());
+			p.Set(NVSDK_NGX_DLSSG_Parameter_OutputReal, impl.anrReal12.get());
+			p.Set(NVSDK_NGX_DLSSG_Parameter_Reset, resetThisFrame ? 1u : 0u);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_MultiFrameCount, generatedFrameCount);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_MultiFrameIndex, frameIndex);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_BackbufferFrameID, static_cast<unsigned long long>(frameId));
+			p.Set("DLSSG.MvecScaleX", 1.0f);
+			p.Set("DLSSG.MvecScaleY", 1.0f);
+			p.Set("DLSSG.CameraNear", 0.1f);
+			p.Set("DLSSG.CameraFar", 1000.0f);
+			p.Set("DLSSG.CameraFOV", 1.04719755f);
+			p.Set("DLSSG.CameraAspectRatio", float(impl.renderWidth) / float(impl.renderHeight));
+			p.Set("DLSSG.CameraUpY", 1.0f);
+			p.Set("DLSSG.CameraRightX", 1.0f);
+			p.Set("DLSSG.CameraFwdZ", 1.0f);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_DepthInverted, 0u);
+			p.Set(NVSDK_NGX_DLSSG_Parameter_CameraViewToClip, static_cast<void*>(optionalParams.cameraViewToClip));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_ClipToCameraView, static_cast<void*>(optionalParams.clipToCameraView));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_ClipToLensClip, static_cast<void*>(optionalParams.clipToLensClip));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_ClipToPrevClip, static_cast<void*>(optionalParams.clipToPrevClip));
+			p.Set(NVSDK_NGX_DLSSG_Parameter_PrevClipToClip, static_cast<void*>(optionalParams.prevClipToClip));
+			return impl.anr->evaluate(impl.commandList12.get(), impl.feature, &p, nullptr);
+		}, NVSDK_NGX_Result_FAIL_PlatformError, &sehCode) : EvaluateDlssgSafely(
 			impl.commandList12.get(), impl.feature, impl.parameters,
 			&evalParams, &optionalParams, &sehCode);
 		if (!NGXSucceeded(result)) {
@@ -882,7 +977,7 @@ bool DLSSFrameGenerator::Draw(
 				DLSSFGRenderPresetName(impl.settings.renderPreset), static_cast<uint32_t>(result)));
 		}
 		++impl.sessionEvaluations;
-		{
+		if (!impl.anr) {
 			D3D12_RESOURCE_BARRIER diagnosticBarrier{};
 			diagnosticBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 			diagnosticBarrier.Transition = {
@@ -907,7 +1002,7 @@ bool DLSSFrameGenerator::Draw(
 		if (sharedGuidanceBound) {
 			impl.guidanceInterop->Transition(
 				impl.commandList12.get(),
-				D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+				impl.anr ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
 				D3D12_RESOURCE_STATE_COMMON);
 		}
 		impl.commandList12->ResourceBarrier(2, barriers);
@@ -946,7 +1041,7 @@ bool DLSSFrameGenerator::Draw(
 			impl.generationFenceMaxMs[frameIndex] = std::max(impl.generationFenceMaxMs[frameIndex], elapsed);
 			++impl.generationFenceSamples[frameIndex];
 		}
-		const auto disabled = ReadInterpolationDisabled(impl, frameIndex);
+		const auto disabled = impl.anr ? std::optional<bool>(false) : ReadInterpolationDisabled(impl, frameIndex);
 		if (!disabled) return false;
 		if (*disabled) ++impl.sessionDisabled;
 		if (!resetThisFrame && !*disabled) {

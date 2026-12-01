@@ -1610,10 +1610,10 @@
         "frame"
       ],
       "summary": "Generates intermediate frames at selectable 2x–4x multipliers.",
-      "details": "Adds intermediate frames for smoother motion in games and video while keeping the image size. Start at 2x and set the base frame rate in Frame rate and refresh. Requires an NVIDIA rendering GPU supporting the chosen multiplier, a suitable driver, and the bundled compatibility runtime. Restart Magpie after changing the rendering GPU. Model Preset offers Auto, A, B and C, with Auto as the default. Restart scaling after changing it.",
+      "details": "Adds intermediate frames for smoother motion while keeping image size. NVIDIA DLSS-G supports 2x–4x depending on the GPU and driver. The experimental ANR beta provider is limited to 2x and needs its separately installed runtime; cross-vendor operation is not yet verified. Set the base rate in Frame rate and refresh. Restart scaling after changing the provider. NVIDIA model presets apply only to DLSS-G.",
       "level": "advanced",
       "recommendation": "Advanced / experimental",
-      "search": "DLSSFG\\DLSS_FrameGeneration DLSS FrameGeneration Generates intermediate frames at selectable 2x–4x multipliers. Adds intermediate frames for smoother motion in games and video while keeping the image size. Start at 2x and set the base frame rate in Frame rate and refresh. Requires an NVIDIA rendering GPU supporting the chosen multiplier, a suitable driver, and the bundled compatibility runtime. Restart Magpie after changing the rendering GPU. Model Preset offers Auto, A, B and C, with Auto as the default. Restart scaling after changing it.",
+      "search": "DLSSFG\\DLSS_FrameGeneration DLSS FrameGeneration Apex Neural Rendering ANR FG Generates intermediate frames at selectable 2x–4x multipliers. Adds intermediate frames for smoother motion while keeping image size. NVIDIA DLSS-G supports 2x–4x depending on the GPU and driver. The experimental ANR beta provider is limited to 2x and needs its separately installed runtime; cross-vendor operation is not yet verified. Set the base rate in Frame rate and refresh. Restart scaling after changing the provider. NVIDIA model presets apply only to DLSS-G.",
       "family": null,
       "subfamily": null
     },

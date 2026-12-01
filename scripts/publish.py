@@ -17,6 +17,8 @@ argParser = argparse.ArgumentParser()
 argParser.add_argument("--compiler", choices=["MSVC", "ClangCL"], default="MSVC")
 argParser.add_argument("--platform", choices=["x64", "ARM64"], default="x64")
 argParser.add_argument("--use-native-march", action="store_true")
+argParser.add_argument("--enable-anr", action="store_true", help="Build x64 DLSS FG / ANR with prepared dependencies")
+argParser.add_argument("--dlss-sdk-dir", default="")
 argParser.add_argument("--version-major", type=int, default=0)
 argParser.add_argument("--version-minor", type=int, default=0)
 argParser.add_argument("--version-patch", type=int, default=0)
@@ -24,6 +26,8 @@ argParser.add_argument("--version-string", default="")
 argParser.add_argument("--pfx-path", default="")
 argParser.add_argument("--pfx-password", default="")
 args = argParser.parse_args()
+if args.enable_anr and (args.platform != "x64" or not args.dlss_sdk_dir):
+    argParser.error("--enable-anr requires x64 and --dlss-sdk-dir")
 
 #####################################################################
 #
@@ -66,6 +70,8 @@ msbuildProperties = (
     f"OutDir={os.getcwd()}\\publish\\{args.platform}\\;"
     f"CommitId={commitId}{versionNumProps}{versionStrProp}"
 )
+if args.enable_anr:
+    msbuildProperties += f";EnableDLSSFrameGeneration=true;DLSSSdkDir={os.path.abspath(args.dlss_sdk_dir)}"
 p = subprocess.run(
     [msbuildPath, "Magpie.slnx", "-m", "-t:Rebuild", "-restore", msbuildProperties]
 )
@@ -99,6 +105,11 @@ if args.platform == "x64" and not os.path.isfile(
     os.path.join("effects", "DLSS", "DLSS_SR.hlsl")
 ):
     raise Exception("缺少 DLSS_SR 效果文件")
+
+if args.enable_anr:
+    import shutil
+    shutil.copyfile(os.path.join("..", "..", "scripts", "Fetch-Anr.ps1"), "Install-ANR.ps1")
+    shutil.copyfile(os.path.join("..", "..", "docs", "experimental", "effects", "ANRFG.md"), "ANRFG.md")
 
 print("清理完毕", flush=True)
 
