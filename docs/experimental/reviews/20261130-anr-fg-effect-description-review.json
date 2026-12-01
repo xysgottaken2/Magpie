@@ -128,7 +128,7 @@
           "src/Magpie.Core/include/FramePacingOptions.h": "a2706ceaa17b802bfe5e31f489c8af288b5dd9af5765ec9e5b608e9e01764808",
           "src/Magpie.Core/DLSSFrameGenerator.cpp": "960d6ae25979fadb55ce8c4fd00975ec25704ed3d248588bb876183d7f3de5bc",
           "src/Magpie.Core/EffectProtocolCatalogC.h": "a2b63ba974d319fd9212377dd1978d2ca9dc19e1f17f666d457b85fb68de171c",
-          "src/Magpie.Core/AnrProvider.h": "d6c7e0a5009005a66be162182a74e8a7bccfefd3be0a77dda2821cd4af351b05"
+          "src/Magpie.Core/AnrProvider.h": "d8ef64f25cbcfe7dd2e5cf31d86517d81ecdceb3c54cead488b23f71052c776c"
         },
         "evidenceBaseline": "0.6.13-beta1 source re-review (2026-11-23) of changed native paths against public 0.6.12 (716cc62f)",
         "oklabIntegrationAudit": "2026-10-28: reviewed new-effect-only routing/editor integration; existing effect behavior and copy retained.",

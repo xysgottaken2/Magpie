@@ -25,17 +25,21 @@ class AnrParameters final : public NVSDK_NGX_Parameter {
         return std::visit([&](auto v) {
             using V = decltype(v);
             if constexpr (std::is_arithmetic_v<V>) {
-                if constexpr (std::is_same_v<T,V>) { *out = v; return NVSDK_NGX_Result_Success; }
-                if constexpr (std::is_integral_v<T>) {
-                    const double n = static_cast<double>(v);
-                    // Use exclusive upper power-of-two bound for integer conversions.
-                    if (!std::isfinite(n) || n < static_cast<double>((std::numeric_limits<T>::lowest)()) ||
-                        n >= std::ldexp(1.0, std::numeric_limits<T>::digits)) return NVSDK_NGX_Result_Fail;
+                if constexpr (std::is_same_v<T,V>) {
+                    *out = v;
+                    return NVSDK_NGX_Result_Success;
+                } else {
+                    if constexpr (std::is_integral_v<T>) {
+                        const double n = static_cast<double>(v);
+                        if (!std::isfinite(n) || n < static_cast<double>((std::numeric_limits<T>::lowest)()) ||
+                            n >= std::ldexp(1.0, std::numeric_limits<T>::digits)) return NVSDK_NGX_Result_Fail;
+                    }
+                    *out = static_cast<T>(v);
+                    return NVSDK_NGX_Result_Success;
                 }
-                *out = static_cast<T>(v);
-                return NVSDK_NGX_Result_Success;
+            } else {
+                return NVSDK_NGX_Result_Fail;
             }
-            return NVSDK_NGX_Result_Fail;
         }, it->second);
     }
     template<class T> NVSDK_NGX_Result ReadPointer(const char* key, T** out) const {
@@ -48,8 +52,9 @@ class AnrParameters final : public NVSDK_NGX_Parameter {
                 std::is_same_v<T,void> || std::is_same_v<V,void*>)) {
                 *out = static_cast<T*>(v);
                 return NVSDK_NGX_Result_Success;
+            } else {
+                return NVSDK_NGX_Result_Fail;
             }
-            return NVSDK_NGX_Result_Fail;
         }, it->second);
     }
 public:
